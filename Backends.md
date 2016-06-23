@@ -42,3 +42,66 @@ Some backends do not like being initialized multiple times, but you still want t
 * Force syncronous usage
 
 To share a backend, all you need to do is `vfs.new(myshareddrive, "shared", real_backend[, options...])`, substituting `real_backend` with the backend you want your shared drive to use and on every thread you want to use said shared drive, just do `vfs.new(myshareddrive, "shared")`.
+
+## `sql` Backend
+This one is not that useful.
+
+The `sql` backend creates a VFS which stores files in a database.
+
+Initializing it is a bit hard, since databases are very different compared to others, therefore, you have to do a lot more work to initialize it. Sorry.
+
+### `vfs.new(drivename, "sql", initialized_db, opts)`
+
+`initialized_db` is a database gets returned by `sql.open` from [Carbon](https://github.com/carbonsrv/carbon). Check the wiki on how to use it.
+
+Now, `opts`: This is a bit complicated.
+
+`opts` is a table of options. Here they are along with their default:
+```lua
+local opts = {
+  tablename = nil, -- The table which the file system gets stored in. Must be set.
+
+  type_string = "string", -- The type in the database for strings such as the filename and content,
+  type_number = "float64", -- The type in the database for numbers such as the modification time stamp and content length
+
+  equals_operator = "==", -- The operator you check if two are equal in a conditional.
+}
+```
+
+The defaults correspond to the settings required for the `ql`/`ql-mem` databases.
+
+Example:
+```lua
+local storagedb = sql.open("ql", "storage.ql") -- initialize the storage database
+
+vfs.new("storage", "sql", storagedb, {
+  tablename = "files"
+})
+
+print("Writing /test.txt:")
+assert(vfs.write("storage:/test.txt", "Hello World!"))
+
+print("Reading /test.txt:")
+local str = assert(vfs.read("storage:/test.txt"))
+print(str)
+
+print("Size /test.txt:")
+local size = assert(vfs.size("storage:/test.txt"))
+print(size)
+
+print("Listing /:")
+for _, n in pairs(assert(vfs.list("storage:/"))) do
+	print("> "..n)
+end
+
+```
+Above example should print the following:
+```
+Writing /test.txt:
+Reading /test.txt:
+Hello World!
+Size /test.txt:
+12
+Listing /:
+> test.txt
+```
